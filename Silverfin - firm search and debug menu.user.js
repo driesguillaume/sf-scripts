@@ -516,7 +516,9 @@
 
     function setHidden(li, on) {
         if (on) { li.setAttribute(ATTR.hidden, '1'); } else { li.removeAttribute(ATTR.hidden); }
-        li.style.display = on ? 'none' : '';
+        // !important: sf-ce-list-item is forced to display:contents by an !important page rule.
+        if (on) { li.style.setProperty('display', 'none', 'important'); }
+        else { li.style.removeProperty('display'); }
     }
 
     function pinRank(name) {
