@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name     Silverfin - firm search and debug menu
-// @version  2.0.0
+// @version  2.0.1
 // @match    http*://live.getsilverfin.com/f/*
 // @match    http*://connect.getsilverfin.com/f/*
 // @match    http*://*.getsilverfin.com/f/*
@@ -350,7 +350,8 @@
         },
 
         styles: [
-            'div[slot="submenu-firm"] li[' + ATTR.selected + '] {' +
+            'div[slot="submenu-firm"] li[' + ATTR.selected + '],' +
+            'div[slot="submenu-firm"] sf-ce-list-item[' + ATTR.selected + '] > li {' +
                 ' background-color: var(--color-sky-subtle, #cffafe) !important;' +
             '}',
             'div[slot="submenu-firm"] [' + ATTR.searchRow + '] {' +
@@ -413,18 +414,22 @@
             return qs(NEW_PANEL + ' > div > ul') || qs(NEW_PANEL + ' ul');
         },
 
+        // Rows used to be <li><a><div>name</div></a></li>; since Dec 2026 they are Vue-mounted
+        // <sf-ce-list-item><li><a href><div/><span>name</span></a></li></sf-ce-list-item>.
+        // Both shapes are handled.
         getFirmItems(menu) {
-            return qsa(':scope > li', menu);
+            return qsa(':scope > li, :scope > sf-ce-list-item', menu);
         },
 
         getFirmLink(li) {
-            return qs(':scope > a[href]', li);
+            return qs(':scope > a[href], :scope > li > a[href]', li);
         },
 
         getFirmNameEl(li) {
             // Attribute-substring matching only: the literal Tailwind classes need CSS.escape and
             // churn with every design tweak.
-            return qs(':scope > a > div[class*="tw-leading-4"][class*="tw-text-["]', li) ||
+            return qs(':scope > li > a > span', li) ||
+                   qs(':scope > a > div[class*="tw-leading-4"][class*="tw-text-["]', li) ||
                    qs(':scope > a > div:last-of-type', li);
         },
 
@@ -532,6 +537,9 @@
         if (menu.getAttribute(ATTR.sorted) === stamp) { return; }
 
         const items = ui.getFirmItems(menu);
+        // sf-ce-list-item rows are empty until Vue mounts them, and mounting does not change
+        // childElementCount, so stamping now would lock in an unsorted list.
+        if (items.some(li => !getFirmName(ui, li))) { return; }
         if (items.length) {
             rewriteFirmHrefs(ui, items);
             sortFirmItems(ui, menu, items);   // sorts on the raw names, as v1 did
@@ -579,8 +587,11 @@
 
     function scrollRowIntoView(box, li) {
         if (!box) { return; }
+        // sf-ce-list-item is display:contents, so it has no box of its own; measure its <li>.
+        const target = getComputedStyle(li).display === 'contents' ? li.firstElementChild : li;
+        if (!target) { return; }
         const b = box.getBoundingClientRect();
-        const r = li.getBoundingClientRect();
+        const r = target.getBoundingClientRect();
         if (r.top < b.top) { box.scrollTop += r.top - b.top; }
         else if (r.bottom > b.bottom) { box.scrollTop += r.bottom - b.bottom; }
     }
