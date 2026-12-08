@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name     Silverfin - firm search and debug menu
-// @version  2.0.1
+// @version  2.0.2
 // @match    http*://live.getsilverfin.com/f/*
 // @match    http*://connect.getsilverfin.com/f/*
 // @match    http*://*.getsilverfin.com/f/*
@@ -372,9 +372,6 @@
         },
 
         createNavButton(spec) {
-            const spinner = el('span', { class: 'sf-button__spinner' }, [
-                el('i', { 'aria-hidden': 'true', class: 'fa fa-spinner fa-spin' })
-            ]);
             const icon  = el('i', { 'aria-hidden': 'true', class: spec.icon });
             const label = el('span', { class: 'tw-ml-1' });
             label.textContent = spec.label;
@@ -391,15 +388,20 @@
                     target: spec.target || null,
                     title: spec.title || null,
                     'data-turbolinks': 'false'
-                }, [spinner, icon, label]);
+                }, [icon, label]);
             } else {
                 node = el('button', {
                     id: spec.id,
                     class: classes,
                     type: 'button',
                     title: spec.title || null
-                }, [spinner, icon, label]);
+                }, [icon, label]);
             }
+            // .sf-button styles are Vue-scoped (e.g. [data-v-1dbb7df1]) since Dec 2026, so borrow
+            // the scope attribute from a native header button; its hash changes per deploy.
+            const native = qs('#header-right .sf-button:not([' + ATTR.navButton + '])');
+            const scope = native && native.getAttributeNames().find(n => n.indexOf('data-v-') === 0);
+            if (scope) { [node, icon, label].forEach(n => n.setAttribute(scope, '')); }
             node.setAttribute(ATTR.navButton, '1');
             if (spec.onClick) { node.addEventListener('click', spec.onClick); }
             return node;
